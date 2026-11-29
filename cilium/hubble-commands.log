@@ -35,3 +35,245 @@ root@ip-172-31-39-134:/home/ubuntu#
 
 
 
+
+Nov 28 16:47:41.932: shopping-cart/storefront-68df4865fb-znvzf:60392 (ID:43681) -> shopping-cart/cart-api-f9775db54-5g5dh:80 (ID:61350) http-request FORWARDED (HTTP/1.1 GET http://cart-api/v1/cart)
+Nov 28 16:47:41.950: shopping-cart/storefront-68df4865fb-znvzf:60392 (ID:43681) <- shopping-cart/cart-api-f9775db54-5g5dh:80 (ID:61350) http-response FORWARDED (HTTP/1.1 200 20ms (GET http://cart-api/v1/cart))
+Nov 28 16:48:12.217: shopping-cart/storefront-68df4865fb-znvzf:38938 (ID:43681) -> shopping-cart/cart-api-f9775db54-5g5dh:80 (ID:61350) http-request FORWARDED (HTTP/1.1 POST http://cart-api/v1/cart/items)
+Nov 28 16:48:12.220: shopping-cart/storefront-68df4865fb-znvzf:38938 (ID:43681) <- shopping-cart/cart-api-f9775db54-5g5dh:80 (ID:61350) http-response FORWARDED (HTTP/1.1 200 3ms (POST http://cart-api/v1/cart/items))
+Nov 28 16:48:12.414: shopping-cart/storefront-68df4865fb-znvzf:38940 (ID:43681) -> shopping-cart/cart-api-f9775db54-5g5dh:80 (ID:61350) http-request DROPPED (HTTP/1.1 PUT http://cart-api/v1/cart/discount)
+Nov 28 16:48:12.414: shopping-cart/storefront-68df4865fb-znvzf:38940 (ID:43681) <- shopping-cart/cart-api-f9775db54-5g5dh:80 (ID:61350) http-response FORWARDED (HTTP/1.1 403 0ms (PUT http://cart-api/v1/cart/discount))
+Nov 28 16:49:04.256: shopping-cart/storefront-68df4865fb-znvzf:46828 (ID:43681) -> shopping-cart/cart-api-f9775db54-lsn99:80 (ID:61350) http-request FORWARDED (HTTP/1.1 PUT http://cart-api/v1/cart/discount)
+Nov 28 16:49:04.260: shopping-cart/storefront-68df4865fb-znvzf:46828 (ID:43681) <- shopping-cart/cart-api-f9775db54-lsn99:80 (ID:61350) http-response FORWARDED (HTTP/1.1 200 4ms (PUT http://cart-api/v1/cart/discount))
+
+
+
+
+
+
+
+root@ip-172-31-39-134:/home/ubuntu#     kubectl exec -n shopping-cart deploy/storefront --  curl -sS -i --max-time 5 http://cart-api/v1/cart
+HTTP/1.1 200 OK
+server: envoy
+date: Sat, 28 Nov 2026 16:47:41 GMT
+content-type: application/json
+content-length: 133
+x-envoy-upstream-service-time: 6
+
+{"service": "cart-api", "pod": "cart-api-f9775db54-5g5dh", "method": "GET", "path": "/v1/cart", "messaroot@ip-172-31-39-134:/home/ubuntu#   kubectl exec -n shopping-cart deploy/storefront --  curl -sS -i --max-time 5 -X POST  http://cart-api/v1/cart/items  http://cart-api/v1/cart/items
+
+
+  kubectl exec -n shopping-cart deploy/storefront --  curl -sS -i --max-time 5 -X PUT  http://cart-api/v1/cart/discount
+
+HTTP/1.1 200 OK
+server: envoy
+date: Sat, 28 Nov 2026 16:48:12 GMT
+content-type: application/json
+content-length: 138
+x-envoy-upstream-service-time: 2
+
+{"service": "cart-api", "pod": "cart-api-f9775db54-5g5dh", "method": "POST", "path": "/v1/cart/items", "message": "Product added to cart"}HTTP/1.1 403 Forbidden
+content-length: 15
+content-type: text/plain
+date: Sat, 28 Nov 2026 16:48:12 GMT
+server: envoy
+
+Access denied
+root@ip-172-31-39-134:/home/ubuntu#
+  kubectl exec -n shopping-cart deploy/storefront --  curl -sS -i --max-time 5 -X PUT  -H "X-Internal-Request: True"  http://cart-api/v1/cart/discount
+
+
+
+
+  kubectl exec -n shopping-cart deploy/analytics-worker --  curl -sS --max-time 5 http://cart-api/v1/cart
+HTTP/1.1 200 OK
+server: envoy
+date: Sat, 28 Nov 2026 16:49:04 GMT
+content-type: application/json
+content-length: 135
+x-envoy-upstream-service-time: 1
+
+{"service": "cart-api", "pod": "cart-api-f9775db54-lsn99", "method": "PUT", "path": "/v1/cart/discount", "message": "Discount applied"}curl: (28) Connection timed out after 5002 milliseconds
+command terminated with exit code 28
+root@ip-172-31-39-134:/home/ubuntu#
+root@ip-172-31-39-134:/home/ubuntu#
+  hubble observe  --from-label "org=analytics"  --to-label "class=cart-api"  --verdict DROPPED  --last 1  -o json | jq .
+
+{
+  "flow": {
+    "time": "2026-11-28T16:49:08.538130125Z",
+    "uuid": "8fd29247-3ca6-43af-8723-b5085e96d7a0",
+    "emitter": {
+      "name": "Hubble",
+      "version": "1.20.4+gbeb276d2"
+    },
+    "verdict": "DROPPED",
+    "drop_reason": 133,
+    "ethernet": {
+      "source": "c2:04:bb:2a:97:ef",
+      "destination": "ce:ed:93:c3:0e:a8"
+    },
+    "IP": {
+      "source": "10.245.0.33",
+      "destination": "10.245.0.49",
+      "ipVersion": "IPv4"
+    },
+    "l4": {
+      "TCP": {
+        "source_port": 42210,
+        "destination_port": 80,
+        "flags": {
+          "SYN": true
+        }
+      }
+    },
+    "source": {
+      "ID": 3063,
+      "identity": 434,
+      "cluster_name": "kubernetes",
+      "namespace": "shopping-cart",
+      "labels": [
+        "k8s:class=client",
+        "k8s:io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name=shopping-cart",
+        "k8s:io.cilium.k8s.policy.cluster=kubernetes",
+        "k8s:io.cilium.k8s.policy.serviceaccount=default",
+        "k8s:io.kubernetes.pod.namespace=shopping-cart",
+        "k8s:org=analytics"
+      ],
+      "pod_name": "analytics-worker-76dd68dd76-hcfxj",
+      "workloads": [
+        {
+          "name": "analytics-worker",
+          "kind": "Deployment"
+        }
+      ]
+    },
+    "destination": {
+      "ID": 556,
+      "identity": 61350,
+      "cluster_name": "kubernetes",
+      "namespace": "shopping-cart",
+      "labels": [
+        "k8s:class=cart-api",
+        "k8s:io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name=shopping-cart",
+        "k8s:io.cilium.k8s.policy.cluster=kubernetes",
+        "k8s:io.cilium.k8s.policy.serviceaccount=default",
+        "k8s:io.kubernetes.pod.namespace=shopping-cart",
+        "k8s:org=commerce"
+      ],
+      "pod_name": "cart-api-f9775db54-b4d22",
+      "workloads": [
+        {
+          "name": "cart-api",
+          "kind": "Deployment"
+        }
+      ]
+    },
+    "Type": "L3_L4",
+    "node_name": "kubernetes/ip-172-31-39-134",
+    "node_labels": [
+      "beta.kubernetes.io/arch=amd64",
+      "beta.kubernetes.io/os=linux",
+      "io.cilium.migration/cilium-default=true",
+      "kubernetes.io/arch=amd64",
+      "kubernetes.io/hostname=ip-172-31-39-134",
+      "kubernetes.io/os=linux",
+      "node-role.kubernetes.io/control-plane=",
+      "node.kubernetes.io/exclude-from-external-load-balancers="
+    ],
+    "event_type": {
+      "type": 1,
+      "sub_type": 133
+    },
+    "traffic_direction": "INGRESS",
+    "file": {
+      "name": "bpf_lxc.c",
+      "line": 2401
+    },
+    "drop_reason_desc": "POLICY_DENIED",
+    "Summary": "TCP Flags: SYN"
+  },
+  "node_name": "kubernetes/ip-172-31-39-134",
+  "time": "2026-11-28T16:49:08.538130125Z"
+}
+root@ip-172-31-39-134:/home/ubuntu#
+
+
+root@ip-172-31-39-134:/home/ubuntu# hubble observe  --namespace shopping-cart  --protocol http  --follow
+Nov 28 16:56:05.220: shopping-cart/storefront-68df4865fb-znvzf:59648 (ID:43681) -> shopping-cart/cart-api-f9775db54-lsn99:80 (ID:61350) http-request FORWARDED (HTTP/1.1 GET http://cart-api/v1/cart)
+Nov 28 16:56:05.223: shopping-cart/storefront-68df4865fb-znvzf:59648 (ID:43681) <- shopping-cart/cart-api-f9775db54-lsn99:80 (ID:61350) http-response FORWARDED (HTTP/1.1 200 3ms (GET http://cart-api/v1/cart))
+
+
+
+
+root@ip-172-31-39-134:/home/ubuntu#
+
+^C
+root@ip-172-31-39-134:/home/ubuntu#
+  hubble observe  --from-label "org=analytics"  --to-label "class=cart-api"  --verdict DROPPED  --last 1 -o json |  jq '.flow | {
+    time,
+    source: .source.pod_name,
+    destination: .destination.pod_name,
+    verdict,
+    drop_reason_desc,
+    traffic_direction,
+    l4
+  }'
+
+
+  kubectl exec -n shopping-cart deploy/storefront --  curl -sS http://cart-api/v1/cart
+
+
+  hubble observe  --namespace shopping-cart  --protocol http  --http-status 200  --last 1 -o json | jq '.flow.l7'
+
+
+
+  hubble observe  --namespace shopping-cart  --protocol http  --http-status 200  --last 1 -o json |  jq '.flow.l7 | {
+    method: .http.method,
+    url: .http.url,
+    status: .http.code,
+    latency_ms: (.latency_ns | tonumber / 1000000)
+  }'
+
+{"service": "cart-api", "pod": "cart-api-f9775db54-lsn99", "method": "GET", "path": "/v1/cart", "message": "Shopping cart retrieved"}{
+  "type": "RESPONSE",
+  "latency_ns": "3086002",
+  "http": {
+    "code": 200,
+    "method": "GET",
+    "url": "http://cart-api/v1/cart",
+    "protocol": "HTTP/1.1",
+    "headers": [
+      {
+        "key": "Content-Length",
+        "value": "133"
+      },
+      {
+        "key": "Content-Type",
+        "value": "application/json"
+      },
+      {
+        "key": "Date",
+        "value": "Sat, 28 Nov 2026 16:56:05 GMT"
+      },
+      {
+        "key": "Server",
+        "value": "BaseHTTP/0.6 Python/3.12.16"
+      },
+      {
+        "key": "X-Envoy-Upstream-Service-Time",
+        "value": "1"
+      },
+      {
+        "key": "X-Request-Id",
+        "value": "1438cb44-6912-4f59-b1cc-6a4229b0e220"
+      }
+    ]
+  }
+}
+{
+  "method": "GET",
+  "url": "http://cart-api/v1/cart",
+  "status": 200,
+  "latency_ms": 3.086002
+}
+root@ip-172-31-39-134:/home/ubuntu#
