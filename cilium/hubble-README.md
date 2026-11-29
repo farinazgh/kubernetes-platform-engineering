@@ -150,7 +150,50 @@ The analytics-worker's TCP SYN was dropped by the cart-api ingress policy. The T
 - No new infrastructure, network policies or AWS resources were required.
 - JSON inspection of HTTP latency remains optional; the dropped-flow JSON was verified.
 
-**Status:** Completed on November 28, 2026.
+# Lab 06.5 — Hubble UI & Service Map
 
-**Next:** Lab 06.5 — Hubble UI and Service Map.
+## Objective
+
+Visualize workload communication, network dependencies and policy enforcement through Hubble UI.
+
+##  Lessons Learned
+
+- Hubble dynamically constructs a Service Map from observed network flows rather than static Kubernetes manifests.
+- L3/L4 denial occurs in the eBPF dataplane before TCP connection establishment, resulting in a connection timeout.
+- L7 denial occurs in Envoy after TCP connection establishment, resulting in HTTP 403 Forbidden.
+- HTTP methods and paths are visible only when the HTTP traffic reaches the L7 inspection layer.
+- Hubble provides unified visibility into both eBPF and Envoy policy enforcement.
+- Service Map line styles represent observed traffic verdicts, not OSI layers directly.
+
+##  Observed Service Map
+
+```text
+Line style      | Observed verdicts
+----------------|--------------------------------
+Grey solid      | No abnormal verdicts
+Red dotted      | Mixed verdicts including drops
+Red solid       | Exclusively dropped traffic
+```
+
+##  Architectural Responsibilities
+
+```text
+Component | Responsibility
+----------|--------------------------------
+Cilium    | Policy management
+eBPF      | L3/L4 policy enforcement
+Envoy     | L7 policy enforcement
+Hubble    | Network observability
+```
+
+##  AWS Parallel
+
+- **Security Groups:** Network-level filtering, comparable to L3/L4 enforcement.
+- **AWS WAF:** HTTP-level filtering, comparable to L7 enforcement.
+
+##  Results
+
+Successfully visualized allowed traffic, L3/L4 drops and L7 denials without modifying existing infrastructure or network policies.
+
+DNS dependency visualization remains for the next exercise.
 
