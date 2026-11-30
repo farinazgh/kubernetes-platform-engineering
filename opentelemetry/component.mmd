@@ -1,0 +1,25 @@
+flowchart TD
+    U[HTTP Requests] --> A
+
+    subgraph APP[Application Layer]
+        A[app.py]
+        A --> B[hello_world]
+        A --> C[get_user]
+        B --> D[call_echo_service]
+        C --> E[user_repository.py]
+    end
+
+    subgraph OTEL[Observability Layer]
+        F[tracing_config.py]
+        F --> G[resource_utils.py]
+        F --> H[TracerProvider]
+        H --> I[BatchSpanProcessor]
+        I --> J[ConsoleSpanExporter]
+    end
+
+    A -. Initialization .-> F
+    B -. Span .-> H
+    C -. Span .-> H
+    D -. Span .-> H
+
+    classDef default fill:#FFFFFF,stroke:#888888,color:#888888

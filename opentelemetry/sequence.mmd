@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant H as hello_world
+    participant T as OTel Context
+    participant E as call_echo_service
+
+    H->>T: Start span A
+    H->>E: Invoke function
+    E->>T: Start span B (parent A)
+    Note over E: Execute HTTP call
+    E->>T: End span B
+    E-->>H: Return response
+    H->>T: End span A

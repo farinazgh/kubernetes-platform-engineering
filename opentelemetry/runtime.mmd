@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph INIT[Initialization]
+        direction LR
+        E1[Exporter] --> P1[Processor]
+        P1 --> TP[Provider]
+        TP --> T1[Tracer]
+    end
+
+    subgraph RUN[Runtime]
+        direction LR
+        T2[Tracer] --> S[Span]
+        S --> P2[Processor]
+        P2 --> E2[Exporter]
+        E2 --> C[Console]
+    end
+
+    classDef default fill:#FFFFFF,stroke:#888888,color:#888888
