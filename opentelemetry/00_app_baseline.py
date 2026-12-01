@@ -11,7 +11,7 @@ app = Flask(__name__)
 
 @app.route("/users", methods=["GET"])
 def get_user():
-    user, status = db.get_user(123)
+    user, status = user_repository.get_user(123)
     data = {}
     if user is not None:
         data = {"id": user.id, "name": user.name, "address": user.address}
@@ -19,7 +19,7 @@ def get_user():
     return response
 
 
-def do_stuff():
+def call_echo_service():
     time.sleep(0.1)
     url = "http://localhost:6000/"
     response = requests.get(url)
@@ -27,12 +27,13 @@ def do_stuff():
 
 
 @app.route("/")
-def index():
-    do_stuff()
+def hello_world():
+    call_echo_service()
     current_time = time.strftime("%a, %d %b %Y %H:%M:%S", time.gmtime())
     return f"Hello, World! It's currently {current_time}"
 
 
 if __name__ == "__main__":
-    db = FaultInjectingRepository(client=MockUserRepository())
-    app.run(host="0.0.0.0", debug=True)
+    user_repository = FaultInjectingRepository(client=MockUserRepository())
+    app.run(host="0.0.0.0", debug=False)
+    # app.run(host="0.0.0.0", debug=True)
