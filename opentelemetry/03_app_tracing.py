@@ -10,11 +10,11 @@ from opentelemetry.semconv.trace import SpanAttributes
 from opentelemetry.trace import get_current_span
 
 from user_repository import FaultInjectingRepository, MockUserRepository
-from tracing_config import create_tracer
+from config_tracing import create_tracer
 
 # global variables
 app = Flask(__name__)
-tracer = create_tracer("app.py", "0.1")
+tracer = create_tracer("app-tracing", "0.1")
 
 
 @app.before_request
