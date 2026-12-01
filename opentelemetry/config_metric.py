@@ -1,130 +1,158 @@
 from typing import Any
 
+# Raw system measurements
 import psutil
+
+# OpenTelemetry Metrics API and instruments
 from opentelemetry import metrics
-
-from opentelemetry.exporter.prometheus import PrometheusMetricReader
 from opentelemetry.metrics import Counter, Histogram, ObservableGauge
+
+# SDK: manages collection, aggregation and metric configuration
 from opentelemetry.sdk.metrics import MeterProvider
-
-from opentelemetry.sdk.metrics.export import (
-    ConsoleMetricExporter,
-    MetricReader,
-    PeriodicExportingMetricReader,
-)
-
 from opentelemetry.sdk.metrics.view import (
     DropAggregation,
     ExplicitBucketHistogramAggregation,
     View,
 )
+
+# Readers and exporters
+from opentelemetry.sdk.metrics.export import (
+    ConsoleMetricExporter,
+    MetricReader,
+    PeriodicExportingMetricReader,
+)
+from opentelemetry.exporter.prometheus import PrometheusMetricReader
+
+# HTTP endpoint for Prometheus scraping
 from prometheus_client import start_http_server
 
+# Service and host identity
 from resource_utils import create_resource
 
 
-def create_views() -> list[View]:
-    views = []
+def create_metric_transformation_rules() -> list[View]:
+    """Views: control how measurements are aggregated and exposed."""
 
-    # change name of an instrument
-    traffic_volume_change_name = View(
-        instrument_type=Counter,
-        instrument_name="traffic_volume",
-        name="test",
+    return [
+        # Rename an exported metric
+        View(
+            instrument_type=Counter,
+            instrument_name="traffic_volume",
+            name="test",
+        ),
+        # Exclude an instrument from metric output
+        View(
+            instrument_type=ObservableGauge,
+            instrument_name="process.cpu.utilization",
+            aggregation=DropAggregation(),
+        ),
+        # Customize aggregation buckets for all histograms
+        View(
+            instrument_type=Histogram,
+            instrument_name="*",
+            aggregation=ExplicitBucketHistogramAggregation((1, 21, 50, 100, 1000)),
+        ),
+    ]
+
+
+def create_console_metric_reader(export_interval: int) -> MetricReader:
+    """Push: collect and export metrics to console periodically."""
+
+    return PeriodicExportingMetricReader(
+        exporter=ConsoleMetricExporter(),
+        export_interval_millis=export_interval,
     )
 
-    views.append(traffic_volume_change_name)  # type: ignore
 
-    # drop entire intrument
-    drop_instrument = View(
-        instrument_type=ObservableGauge,
-        instrument_name="process.cpu.utilization",
-        aggregation=DropAggregation(),
-    )
-    views.append(drop_instrument)  # type: ignore
+def create_prometheus_metric_reader(
+    http_server_port: int = 8000,
+) -> MetricReader:
+    """Pull: expose metrics over HTTP for Prometheus scraping."""
 
-    # change the aggregation (buckets) for all histogram instruments
-    histrogram_explicit_buckets = View(
-        instrument_type=Histogram,
-        instrument_name="*",  #  supports wildcard pattern matching
-        aggregation=ExplicitBucketHistogramAggregation((1, 21, 50, 100, 1000)),
-    )
-    views.append(histrogram_explicit_buckets)  # type: ignore
-
-    return views  # type: ignore
-
-
-def create_console_reader(export_interval: int) -> MetricReader:
-    console_exporter = ConsoleMetricExporter()
-    reader = PeriodicExportingMetricReader(
-        exporter=console_exporter, export_interval_millis=export_interval
-    )
-    return reader
-
-
-def create_prometheus_reader(http_server_port: int = 8000) -> MetricReader:
     start_http_server(port=http_server_port, addr="localhost")
-    reader = PrometheusMetricReader()
-    return reader
+
+    return PrometheusMetricReader()
 
 
-def create_meter(name: str, version: str) -> metrics.Meter:
-    views = create_views()
-    rc = create_resource(name, version)
-    console_reader = create_console_reader(5000)
-    prom_reader = create_prometheus_reader(8000)
+def configure_metrics_pipeline(name: str, version: str) -> metrics.Meter:
+    """MeterProvider: configure resource, views and readers."""
+
+    resource = create_resource(name, version)
+    views = create_metric_transformation_rules()
+
+    console_reader = create_console_metric_reader(5000)
+    prometheus_reader = create_prometheus_metric_reader(8000)
 
     provider = MeterProvider(
-        metric_readers=[console_reader, prom_reader], resource=rc, views=views
+        resource=resource,
+        views=views,
+        metric_readers=[console_reader, prometheus_reader],
     )
+
+    # Register the global MeterProvider
     metrics.set_meter_provider(provider)
-    meter = metrics.get_meter(name, version)
-    return meter
+
+    # Obtain a meter for creating instruments
+    return metrics.get_meter(name, version)
 
 
-def create_request_instruments(meter: metrics.Meter) -> dict[str, Any]:
+def create_http_request_metrics(
+    meter: metrics.Meter,
+) -> dict[str, Any]:
+    """Synchronous instruments: application records measurements."""
+
+    # Counter: how many requests?
     traffic_volume = meter.create_counter(
         name="traffic_volume",
         unit="request",
-        description="total volume of requests to an endpoint",
+        description="Total number of requests",
     )
 
+    # Counter: how many failed requests?
     error_rate = meter.create_counter(
-        name="error_rate", unit="request", description="rate of failed requests"
+        name="error_rate",
+        unit="request",
+        description="Total number of failed requests",
     )
 
-    # https://github.com/open-telemetry/semantic-conventions/blob/main/docs/http/http-metrics.md#metric-httpserverrequestduration
+    # Histogram: how long did requests take?
     request_latency = meter.create_histogram(
         name="http.server.request.duration",
         unit="s",
-        description="latency for a request to be served",
+        description="Request duration in seconds",
     )
 
-    instruments = {
+    return {
         "traffic_volume": traffic_volume,
         "error_rate": error_rate,
         "request_latency": request_latency,
     }
-    return instruments
 
 
-# units https://opentelemetry.io/docs/specs/semconv/general/metrics/#instrument-units
-def create_resource_instruments(meter: metrics.Meter) -> dict[str, Any]:
+def create_system_resource_metrics(
+    meter: metrics.Meter,
+) -> dict[str, Any]:
+    """Asynchronous instruments: SDK invokes measurement callbacks."""
+
+    # ObservableGauge: current host CPU utilization (0–1)
     cpu_util_gauge = meter.create_observable_gauge(
         name="process.cpu.utilization",
         callbacks=[
             lambda x: [metrics.Observation(psutil.cpu_percent(interval=1) / 100)]
         ],
         unit="1",
-        description="CPU utilization",
+        description="Host CPU utilization",
     )
 
-    memory_usage_gauge = meter.create_observable_up_down_counter(
+    # ObservableUpDownCounter: current host memory usage in bytes
+    memory_usage = meter.create_observable_up_down_counter(
         name="process.memory.usage",
         callbacks=[lambda x: [metrics.Observation(psutil.virtual_memory().used)]],
         unit="By",
-        description="total amount of memory used",
+        description="Host memory usage",
     )
 
-    instruments = {"cpu_utilization": cpu_util_gauge, "memory_used": memory_usage_gauge}
-    return instruments
+    return {
+        "cpu_utilization": cpu_util_gauge,
+        "memory_used": memory_usage,
+    }

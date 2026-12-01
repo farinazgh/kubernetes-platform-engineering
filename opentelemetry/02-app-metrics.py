@@ -6,9 +6,9 @@ from flask import Flask, Response, make_response, request
 
 from user_repository import FaultInjectingRepository, MockUserRepository
 from config_metric import (
-    create_meter,
-    create_request_instruments,
-    create_resource_instruments,
+    configure_metrics_pipeline,
+    create_http_request_metrics,
+    create_system_resource_metrics,
 )
 
 # global variables
@@ -63,9 +63,9 @@ def hello_world():
 
 if __name__ == "__main__":
     # setup metrics
-    meter = create_meter("app-metrics", "0.1")
-    workload_instruments = create_request_instruments(meter)
-    rc_instruments = create_resource_instruments(meter)
+    meter = configure_metrics_pipeline("app-metrics", "0.1")
+    workload_instruments = create_http_request_metrics(meter)
+    rc_instruments = create_system_resource_metrics(meter)
 
     user_repository = FaultInjectingRepository(client=MockUserRepository())
     app.run(host="0.0.0.0", debug=False)

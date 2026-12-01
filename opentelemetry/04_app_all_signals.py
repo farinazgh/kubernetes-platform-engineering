@@ -9,9 +9,9 @@ from opentelemetry.trace import SpanKind, Status, StatusCode, get_current_span
 
 from config_logging import create_logging_handler
 from config_metric import (
-    create_request_instruments,
-    create_resource_instruments,
-    create_meter,
+    create_http_request_metrics,
+    create_system_resource_metrics,
+    configure_metrics_pipeline,
 )
 from config_tracing import create_tracer
 from user_repository import FaultInjectingRepository, MockUserRepository
@@ -136,9 +136,9 @@ def hello_world():
 
 if __name__ == "__main__":
     # Metrics: initialize readers and instruments once.
-    meter = create_meter(SERVICE_NAME, SERVICE_VERSION)
-    workload_instruments = create_request_instruments(meter)
-    rc_instruments = create_resource_instruments(meter)
+    meter = configure_metrics_pipeline(SERVICE_NAME, SERVICE_VERSION)
+    workload_instruments = create_http_request_metrics(meter)
+    rc_instruments = create_system_resource_metrics(meter)
 
     user_repository = FaultInjectingRepository(client=MockUserRepository())
     # The Flask reloader would initialize providers and the metrics port twice.
